@@ -4,10 +4,11 @@ $NetBSD: patch-build_moz.configure_rust.configure,v 1.9 2026/11/30 15:26:04 ryoo
   narrowed should be one not two.
 
 * Enable -Clto=off always to avoid out-of-memory under NetBSD/i386.
+* Also allow overriding RUSTC_CODEGEN_UNIT to avoid out-of-memor on NetBSD/i386
 
---- build/moz.configure/rust.configure.orig	2026-11-04 21:25:27.000000000 +0000
+--- build/moz.configure/rust.configure.orig	2026-11-16 17:18:21.000000000 +0000
 +++ build/moz.configure/rust.configure
-@@ -472,6 +472,7 @@ def detect_rustc_target(host_or_target, arm_target, ru
+@@ -472,6 +472,7 @@ def detect_rustc_target(host_or_target, 
              for c in candidates
              if c.target.raw_os == host_or_target.raw_os
              and c.target.raw_cpu == host_or_target.raw_cpu
@@ -15,7 +16,7 @@ $NetBSD: patch-build_moz.configure_rust.configure,v 1.9 2026/11/30 15:26:04 ryoo
          ]
          if len(narrowed) == 1:
              return narrowed[0].rust_target
-@@ -1055,7 +1056,7 @@ set_config("MOZ_CARGO_BUILD_STD_ARGS", ["-Zbuild-std=s
+@@ -1055,7 +1056,7 @@ set_config("MOZ_CARGO_BUILD_STD_ARGS", [
  # By default the Rust compiler will perform a limited kind of ThinLTO on each
  # crate. For local builds this additional optimization is not worth the
  # increase in compile time so we opt out of it.
@@ -24,3 +25,27 @@ $NetBSD: patch-build_moz.configure_rust.configure,v 1.9 2026/11/30 15:26:04 ryoo
  
  
  # Work around https://github.com/rust-lang/rust/issues/112480
+@@ -1191,7 +1192,22 @@ set_config("MOZ_CARGO_PROGRAM_LDFLAGS_FI
+ # If this is a release build we want rustc to generate one codegen unit per
+ # crate. This results in better optimization and less code duplication at the
+ # cost of longer compile times.
+-set_config("MOZ_RUSTFLAGS_CODEGEN", ["-C", "codegen-units=1"], when=~developer_options)
++#
++# Allow overriding the number of codegen units to reduce memory usage
++# during compilation on 32-bit hosts.
++option(
++    env="RUSTC_CODEGEN_UNITS",
++    default="1",
++    nargs=1,
++    help="Rust compiler code generation units (-C codegen-units=%s)",
++)
++
++
++@depends("RUSTC_CODEGEN_UNITS")
++def rustc_codegen_flags(value):
++    return ["-C", "codegen-units=" + value[0]]
++
++set_config("MOZ_RUSTFLAGS_CODEGEN", rustc_codegen_flags, when=~developer_options)
+ 
+ # The rust wasi target defaults to statically link the wasi crt, but when we
+ # build static libraries from rust and link them with C/C++ code, we also link

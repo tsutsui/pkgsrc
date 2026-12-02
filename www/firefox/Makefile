@@ -64,6 +64,13 @@ MOZILLA_DIR=	# empty
 #       when updating remember to conditionalise about-background.png in PLIST
 CONFIGURE_ARGS+=	--enable-application=browser
 
+# Reduce memory usage during Rust compilation on 32-bit hosts.
+.include "../../mk/bsd.prefs.mk"
+.if ${MACHINE_PLATFORM:MNetBSD-*-i386}
+CONFIGURE_ENV+=	RUSTC_OPT_LEVEL=1
+CONFIGURE_ENV+=	RUSTC_CODEGEN_UNITS=2
+.endif
+
 #CFLAGS+=	-I${PREFIX}/include/nspr
 # for lang/gcc6
 CFLAGS+=	-D_GLIBCXX_INCLUDE_NEXT_C_HEADERS
